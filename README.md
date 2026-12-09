@@ -109,10 +109,14 @@ An average of calibrated LightGBM and MLP probabilities may be evaluated as an o
 │   ├── readmission-gpu.ipynb          # full analysis, Steps 0-17 + 13b (executed Kaggle run, outputs included)
 │   └── fig3_workload_curve_cell.py    # workload-curve cell (Step 13b), same code as the notebook's last cell
 ├── results/                           # tables written by the notebook (no raw data)
+│   ├── cohort_flow.csv                # encounters, patients and readmission rate before/after exclusions (Step 3)
 │   ├── test_results.csv               # held-out test metrics with 95% bootstrap CIs (Step 12)
 │   ├── seed_variability.csv           # LightGBM and MLP retrained over 5 seeds (Step 8-9)
 │   ├── subgroups_lightgbm.csv         # LightGBM metrics by sex, age, race, payer, admission type (Step 14)
 │   ├── sensitivity_analyses.csv       # temporal split, one stay per patient, three-class outcome (Step 16)
+│   ├── model_comparison_vs_lr.csv     # AUROC/AUPRC differences vs logistic regression, DeLong p (Step 12)
+│   ├── logistic_odds_ratios.csv       # unpenalised logistic regression odds ratios with 95% CIs (Step 15.1)
+│   ├── lightgbm_shap_importance.csv   # LightGBM mean |SHAP| per feature (Step 15.2)
 │   └── workload_curve.csv             # patients flagged vs readmissions caught per 1,000 discharges (Step 13b)
 └── figures/
     ├── test_curves.png                # ROC, precision-recall, calibration and decision curves (Step 13)
@@ -149,6 +153,8 @@ Held-out test set: **14,691 stays**, 11.7% readmitted within 30 days. Calibrated
 | MLP (embeddings) | 0.203 (0.186-0.221) | 0.667 (0.652-0.681) | 0.099 | 0.773 | 0.439 | 0.154 | 58.6 |
 
 Across 5 training seeds, LightGBM test AUROC was 0.669-0.672 and the MLP 0.654-0.662 (`results/seed_variability.csv`). Subgroup, sensitivity-analysis and workload-curve results are in `results/`; figures are in `figures/`.
+
+Note: two rows of `results/logistic_odds_ratios.csv` (`gender_infrequent_sklearn`, `admission_source_infrequent_sklearn`) have odds ratios near 0 with infinite upper CIs. They come from very rare grouped categories and are not interpretable; exclude them when reporting odds ratios.
 
 ## 7. Interface
 
