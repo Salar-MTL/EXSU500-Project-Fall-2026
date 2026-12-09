@@ -135,7 +135,7 @@ The analysis runs end to end in `notebooks/readmission-gpu.ipynb` on Kaggle (the
 3. Data: turn **Internet on** so `ucimlrepo` downloads UCI dataset 296, or add a Kaggle input dataset containing `diabetic_data.csv` (found anywhere under `/kaggle/input/`).
 4. Optional check: set `FAST = True` in Step 0 for a few-minute test run. Its numbers are not for the report. Set it back to `False`.
 5. **Run All.** Cells run in order: Steps 0-17, then Step 13b (workload curve) as the last cell, because it reuses the calibrated test predictions and frozen thresholds.
-6. Download the outputs from the Output tab: tables and figures are written to `/kaggle/working/` and `/kaggle/working/results/`.
+6. Download the outputs from the Output tab: all tables and figures are written to `/kaggle/working/results/` (to `results/` when run outside Kaggle). In the committed run, Step 17 still wrote its tables to `/kaggle/working/`; the save paths were corrected afterwards, so the `Saved:` line printed under Step 17 lists only the two figures.
 
 Fixed settings: `SEED = 42`; patient-level 70/15/15 split with `StratifiedGroupKFold`; 100 Optuna trials for LightGBM, 40 for the MLP; 5 training seeds; 2,000 bootstrap resamples. All are set in `CFG` in Step 0.
 
