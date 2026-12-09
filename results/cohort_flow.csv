@@ -1,0 +1,3 @@
+step,encounters,patients,readmitted_<30_rate
+All encounters,101766,71518,0.112
+Analytic cohort,98493,69314,0.114
