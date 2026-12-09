@@ -100,57 +100,61 @@ An average of calibrated LightGBM and MLP probabilities may be evaluated as an o
 - **Interpretability:** odds ratios with CIs for logistic regression; SHAP [20] (TreeSHAP [21] global importance, dependence and per-patient waterfall plots) for LightGBM; Integrated Gradients [22] plus permutation importance for the MLP; error analysis of the best model. Drivers reflecting access to care (e.g. payer code) are reported and tested by refitting without them [10].
 - **Leakage controls:** all imputation, rare-level grouping, encoding and scaling are fit inside the training data only (scikit-learn pipelines [11]). Imbalance is handled with class weights during training only, not resampling, because resampling distorts predicted risks [13]. Features not available at discharge are excluded.
 
-## 4. Repository layout (planned)
+## 4. Repository layout
 
 ```
 .
 ├── README.md
-├── LICENSE
-├── MODEL_CARD.md
-├── CONTRIBUTIONS.md          # CRediT + Use of Generative AI statement
-├── environment.yml / requirements.txt   # pinned versions
-├── src/
-│   ├── data.py               # download + cohort definition + feature engineering
-│   ├── splits.py             # patient-level splits
-│   ├── train_baseline.py     # majority class + logistic regression
-│   ├── train_gbm.py          # LightGBM (+ random forest comparison)
-│   ├── train_mlp.py          # MLP with categorical embeddings
-│   ├── calibrate.py          # recalibration + threshold selection on validation
-│   └── evaluate.py           # one-time test evaluation, bootstrap CIs, subgroups
-├── notebooks/                # EDA and figures
-├── results/                  # tables and figures (no raw data)
-└── app/                      # optional interface
+├── notebooks/
+│   ├── readmission-gpu.ipynb          # full analysis, Steps 0-17 + 13b (executed Kaggle run, outputs included)
+│   └── fig3_workload_curve_cell.py    # workload-curve cell (Step 13b), same code as the notebook's last cell
+├── results/                           # tables written by the notebook (no raw data)
+│   ├── cohort_flow.csv                # encounters, patients and readmission rate before/after exclusions (Step 3)
+│   ├── test_results.csv               # held-out test metrics with 95% bootstrap CIs (Step 12)
+│   ├── seed_variability.csv           # LightGBM and MLP retrained over 5 seeds (Step 8-9)
+│   ├── subgroups_lightgbm.csv         # LightGBM metrics by sex, age, race, payer, admission type (Step 14)
+│   ├── sensitivity_analyses.csv       # temporal split, one stay per patient, three-class outcome (Step 16)
+│   ├── model_comparison_vs_lr.csv     # AUROC/AUPRC differences vs logistic regression, DeLong p (Step 12)
+│   ├── logistic_odds_ratios.csv       # unpenalised logistic regression odds ratios with 95% CIs (Step 15.1)
+│   ├── lightgbm_shap_importance.csv   # LightGBM mean |SHAP| per feature (Step 15.2)
+│   └── workload_curve.csv             # patients flagged vs readmissions caught per 1,000 discharges (Step 13b)
+└── figures/
+    ├── test_curves.png                # ROC, precision-recall, calibration and decision curves (Step 13)
+    ├── lightgbm_shap_importance.png   # LightGBM global SHAP importance (Step 15.2)
+    └── workload_curve.png             # workload curve, own figure (Step 13b)
 ```
 
-The dataset itself and model weights larger than about 100 MB are **not** committed. No credentials or tokens are stored in this repository.
+The planned `src/` scripts were implemented as one step-by-step notebook instead. The dataset itself and trained models are **not** committed. No credentials or tokens are stored in this repository.
 
 ## 5. How to reproduce
 
-> To be completed before the final submission.
+The analysis runs end to end in `notebooks/readmission-gpu.ipynb` on Kaggle (the reported run used a Tesla T4 GPU; about 4 CPUs).
 
-```bash
-git clone <REPO URL>
-cd <REPO NAME>
-pip install -r requirements.txt
-python src/data.py          # downloads and prepares the data
-python src/splits.py        # creates the fixed patient-level splits
-python src/train_baseline.py
-python src/train_gbm.py
-python src/train_mlp.py
-python src/calibrate.py     # calibration + operating threshold on validation
-python src/evaluate.py      # runs the one-time test evaluation
-```
+1. Create a Kaggle notebook and upload `notebooks/readmission-gpu.ipynb` (File > Import notebook).
+2. Settings > Accelerator > **GPU T4 x2** (avoid P100; the notebook falls back to CPU if the GPU is unusable).
+3. Data: turn **Internet on** so `ucimlrepo` downloads UCI dataset 296, or add a Kaggle input dataset containing `diabetic_data.csv` (found anywhere under `/kaggle/input/`).
+4. Optional check: set `FAST = True` in Step 0 for a few-minute test run. Its numbers are not for the report. Set it back to `False`.
+5. **Run All.** Cells run in order: Steps 0-17, then Step 13b (workload curve) as the last cell, because it reuses the calibrated test predictions and frozen thresholds.
+6. Download the outputs from the Output tab: all tables and figures are written to `/kaggle/working/results/` (to `results/` when run outside Kaggle). In the committed run, Step 17 still wrote its tables to `/kaggle/working/`; the save paths were corrected afterwards, so the `Saved:` line printed under Step 17 lists only the two figures.
+
+Fixed settings: `SEED = 42`; patient-level 70/15/15 split with `StratifiedGroupKFold`; 100 Optuna trials for LightGBM, 40 for the MLP; 5 training seeds; 2,000 bootstrap resamples. All are set in `CFG` in Step 0.
 
 ## 6. Results
 
-> To be completed. Final README will include the headline model comparison table with confidence intervals.
+Held-out test set: **14,691 stays**, 11.7% readmitted within 30 days. Calibrated probabilities; threshold chosen on the validation set as the highest reaching sensitivity >= 0.70. Values are point estimates with 95% patient-level bootstrap CIs (`results/test_results.csv`).
 
-| Model | AUPRC (95% CI) | AUROC (95% CI) | Brier score | Sensitivity @ threshold | Specificity @ threshold | PPV @ threshold |
-|---|---|---|---|---|---|---|
-| Majority class | | | | | | |
-| Logistic regression | | | | | | |
-| LightGBM | | | | | | |
-| MLP (embeddings) | | | | | | |
+| Model | AUPRC (95% CI) | AUROC (95% CI) | Brier score | Sensitivity @ threshold | Specificity @ threshold | PPV @ threshold | Alerts per 100 |
+|---|---|---|---|---|---|---|---|
+| Majority class | 0.117 (0.111-0.122) | 0.500 | 0.103 | 1.000 | 0.000 | 0.117 | 100.0 |
+| Two-variable rule | 0.178 (0.163-0.195) | 0.622 (0.606-0.637) | 0.101 | 0.710 | 0.453 | 0.146 | 56.6 |
+| Logistic regression | 0.194 (0.177-0.213) | 0.655 (0.639-0.669) | 0.100 | 0.773 | 0.426 | 0.151 | 59.8 |
+| LightGBM | **0.208 (0.192-0.226)** | **0.670 (0.655-0.684)** | 0.099 | 0.726 | 0.494 | 0.159 | 53.1 |
+| Random forest | 0.199 (0.182-0.217) | 0.666 (0.651-0.679) | 0.099 | 0.683 | 0.553 | 0.168 | 47.5 |
+| MLP (embeddings) | 0.203 (0.186-0.221) | 0.667 (0.652-0.681) | 0.099 | 0.773 | 0.439 | 0.154 | 58.6 |
+
+Across 5 training seeds, LightGBM test AUROC was 0.669-0.672 and the MLP 0.654-0.662 (`results/seed_variability.csv`). Subgroup, sensitivity-analysis and workload-curve results are in `results/`; figures are in `figures/`.
+
+Note: two rows of `results/logistic_odds_ratios.csv` (`gender_infrequent_sklearn`, `admission_source_infrequent_sklearn`) have odds ratios near 0 with infinite upper CIs. They come from very rare grouped categories and are not interpretable; exclude them when reporting odds ratios.
 
 ## 7. Interface
 
